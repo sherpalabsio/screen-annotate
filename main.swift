@@ -1,0 +1,176 @@
+import Carbon
+import Cocoa
+
+final class Canvas: NSView {
+  var strokes: [NSBezierPath] = []
+  var current: NSBezierPath?
+  var start = NSPoint.zero
+  var rHeld = false
+  var arrowMode = false
+
+  override var acceptsFirstResponder: Bool { true }
+  override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+  override func resetCursorRects() { addCursorRect(bounds, cursor: .crosshair) }
+
+  override func draw(_ dirtyRect: NSRect) {
+    NSColor.systemRed.setStroke()
+    strokes.forEach { $0.stroke() }
+    current?.stroke()
+  }
+
+  func newPath(at point: NSPoint) -> NSBezierPath {
+    let path = NSBezierPath()
+    path.lineWidth = CGFloat(UserDefaults.standard.object(forKey: "thickness") as? Double ?? 4)
+    path.lineCapStyle = .round
+    path.lineJoinStyle = .round
+    path.move(to: point)
+    return path
+  }
+
+  func arrow(to end: NSPoint) -> NSBezierPath {
+    let path = newPath(at: start)
+    path.line(to: end)
+    let angle = atan2(end.y - start.y, end.x - start.x)
+    for spread in [0.5, -0.5] {
+      path.move(to: end)
+      path.line(to: NSPoint(x: end.x - 20 * cos(angle + spread), y: end.y - 20 * sin(angle + spread)))
+    }
+    return path
+  }
+
+  override func mouseDown(with event: NSEvent) {
+    start = convert(event.locationInWindow, from: nil)
+    arrowMode = rHeld
+    current = newPath(at: start)
+  }
+
+  override func mouseDragged(with event: NSEvent) {
+    let point = convert(event.locationInWindow, from: nil)
+    if arrowMode {
+      current = arrow(to: point)
+    } else {
+      current?.line(to: point)
+    }
+    needsDisplay = true
+  }
+
+  override func mouseUp(with event: NSEvent) {
+    if let path = current { strokes.append(path) }
+    current = nil
+    needsDisplay = true
+  }
+
+  override func keyDown(with event: NSEvent) {
+    let key = event.charactersIgnoringModifiers
+    if event.keyCode == UInt16(kVK_Escape) {
+      (NSApp.delegate as! AppDelegate).setDrawing(false)
+    } else if key == "z" && event.modifierFlags.contains(.command) {
+      _ = strokes.popLast()
+      needsDisplay = true
+    } else if key == "r" {
+      rHeld = true
+    } else if key == "c" {
+      strokes.removeAll()
+      needsDisplay = true
+    }
+  }
+}
+
+extension Canvas {
+  override func keyUp(with event: NSEvent) {
+    if event.charactersIgnoringModifiers == "r" { rHeld = false }
+  }
+}
+
+final class Overlay: NSWindow {
+  override var canBecomeKey: Bool { true }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+  var windows: [Overlay] = []
+  var statusItem: NSStatusItem!
+  var hotKey: EventHotKeyRef?
+  var thicknessItems: [NSMenuItem] = []
+
+  func applicationDidFinishLaunching(_ notification: Notification) {
+    statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    statusItem.button?.image = NSImage(systemSymbolName: "pencil.tip", accessibilityDescription: "Screen Annotate")
+    let menu = NSMenu()
+    menu.autoenablesItems = false
+    let header = NSMenuItem(title: "Screen Annotate", action: nil, keyEquivalent: "")
+    header.isEnabled = false
+    menu.addItem(header)
+    menu.addItem(.separator())
+    menu.addItem(NSMenuItem(title: "Draw  (Ctrl+Option+D)", action: #selector(toggle), keyEquivalent: ""))
+    menu.addItem(.separator())
+    let thicknessHeader = NSMenuItem(title: "Thickness", action: nil, keyEquivalent: "")
+    thicknessHeader.isEnabled = false
+    menu.addItem(thicknessHeader)
+    for (name, width) in [("Thin", 2), ("Medium", 4), ("Thick", 8), ("Extra thick", 14)] {
+      let item = NSMenuItem(title: name, action: #selector(pickThickness(_:)), keyEquivalent: "")
+      item.tag = width
+      item.indentationLevel = 1
+      menu.addItem(item)
+      thicknessItems.append(item)
+    }
+    markThickness()
+    menu.addItem(.separator())
+    menu.addItem(NSMenuItem(title: "Quit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+    statusItem.menu = menu
+
+    let id = EventHotKeyID(signature: OSType(0x5350_454E), id: 1)
+    RegisterEventHotKey(UInt32(kVK_ANSI_D), UInt32(controlKey | optionKey), id,
+                        GetApplicationEventTarget(), 0, &hotKey)
+    var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+    InstallEventHandler(GetApplicationEventTarget(), { _, _, _ in
+      DispatchQueue.main.async { (NSApp.delegate as! AppDelegate).toggle() }
+      return noErr
+    }, 1, &spec, nil, nil)
+  }
+
+  @objc func toggle() { setDrawing(windows.isEmpty) }
+
+  @objc func pickThickness(_ sender: NSMenuItem) {
+    UserDefaults.standard.set(Double(sender.tag), forKey: "thickness")
+    markThickness()
+  }
+
+  func markThickness() {
+    let width = Int(UserDefaults.standard.object(forKey: "thickness") as? Double ?? 4)
+    thicknessItems.forEach { $0.state = $0.tag == width ? .on : .off }
+  }
+
+  func setDrawing(_ on: Bool) {
+    windows.forEach { $0.orderOut(nil) }
+    windows.removeAll()
+    guard on else {
+      NSApp.hide(nil)
+      return
+    }
+
+    for screen in NSScreen.screens {
+      let window = Overlay(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
+      window.isOpaque = false
+      window.backgroundColor = NSColor(white: 0, alpha: 0.01)
+      window.hasShadow = false
+      window.ignoresMouseEvents = false
+      window.level = .screenSaver
+      window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
+      window.contentView = Canvas(frame: NSRect(origin: .zero, size: screen.frame.size))
+      window.orderFrontRegardless()
+      windows.append(window)
+    }
+
+    NSApp.activate(ignoringOtherApps: true)
+    let mouse = NSEvent.mouseLocation
+    let target = windows.first { $0.frame.contains(mouse) } ?? windows[0]
+    target.makeKey()
+    target.makeFirstResponder(target.contentView)
+  }
+}
+
+let app = NSApplication.shared
+let delegate = AppDelegate()
+app.delegate = delegate
+app.setActivationPolicy(.accessory)
+app.run()
