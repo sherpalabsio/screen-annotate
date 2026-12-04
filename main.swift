@@ -6,7 +6,9 @@ final class Canvas: NSView {
   var current: NSBezierPath?
   var start = NSPoint.zero
   var aHeld = false
+  var rHeld = false
   var arrowMode = false
+  var rectMode = false
 
   override var acceptsFirstResponder: Bool { true }
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -38,9 +40,17 @@ final class Canvas: NSView {
     return path
   }
 
+  func rectangle(to end: NSPoint) -> NSBezierPath {
+    let path = newPath(at: start)
+    path.appendRect(NSRect(x: min(start.x, end.x), y: min(start.y, end.y),
+                           width: abs(end.x - start.x), height: abs(end.y - start.y)))
+    return path
+  }
+
   override func mouseDown(with event: NSEvent) {
     start = convert(event.locationInWindow, from: nil)
     arrowMode = aHeld
+    rectMode = rHeld && !aHeld
     current = newPath(at: start)
   }
 
@@ -48,6 +58,8 @@ final class Canvas: NSView {
     let point = convert(event.locationInWindow, from: nil)
     if arrowMode {
       current = arrow(to: point)
+    } else if rectMode {
+      current = rectangle(to: point)
     } else {
       current?.line(to: point)
     }
@@ -69,6 +81,8 @@ final class Canvas: NSView {
       needsDisplay = true
     } else if key == "a" {
       aHeld = true
+    } else if key == "r" {
+      rHeld = true
     } else if key == "c" {
       strokes.removeAll()
       needsDisplay = true
@@ -79,6 +93,7 @@ final class Canvas: NSView {
 extension Canvas {
   override func keyUp(with event: NSEvent) {
     if event.charactersIgnoringModifiers == "a" { aHeld = false }
+    if event.charactersIgnoringModifiers == "r" { rHeld = false }
   }
 }
 
