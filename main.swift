@@ -5,7 +5,7 @@ final class Canvas: NSView {
   var strokes: [NSBezierPath] = []
   var current: NSBezierPath?
   var start = NSPoint.zero
-  var rHeld = false
+  var aHeld = false
   var arrowMode = false
 
   override var acceptsFirstResponder: Bool { true }
@@ -40,7 +40,7 @@ final class Canvas: NSView {
 
   override func mouseDown(with event: NSEvent) {
     start = convert(event.locationInWindow, from: nil)
-    arrowMode = rHeld
+    arrowMode = aHeld
     current = newPath(at: start)
   }
 
@@ -67,8 +67,8 @@ final class Canvas: NSView {
     } else if key == "z" && event.modifierFlags.contains(.command) {
       _ = strokes.popLast()
       needsDisplay = true
-    } else if key == "r" {
-      rHeld = true
+    } else if key == "a" {
+      aHeld = true
     } else if key == "c" {
       strokes.removeAll()
       needsDisplay = true
@@ -78,7 +78,7 @@ final class Canvas: NSView {
 
 extension Canvas {
   override func keyUp(with event: NSEvent) {
-    if event.charactersIgnoringModifiers == "r" { rHeld = false }
+    if event.charactersIgnoringModifiers == "a" { aHeld = false }
   }
 }
 
