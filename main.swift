@@ -109,7 +109,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-    statusItem.button?.image = NSImage(systemSymbolName: "pencil.tip", accessibilityDescription: "Screen Annotate")
+    let svg = #"<svg xmlns="http://www.w3.org/2000/svg" viewBox="366 34.5 61 57.5"><path d="M382.8,57.7l-14.7,32.5h13.9l.8-1.8c3.1-7.4,6.2-14.7,9.3-22.1l5.3-12.7,7.8,18.8h-10.8l-4.3,10.2h19.3l3.1,7.6h14.1l-24.2-53.9h-10l-9.7,21.4h.1Z"/></svg>"#
+    let icon = NSImage(data: Data(svg.utf8))!
+    icon.size = NSSize(width: 61.0 / 57.5 * 13, height: 13)
+    icon.isTemplate = true
+    icon.accessibilityDescription = "Screen Annotate"
+    statusItem.button?.image = icon
     let menu = NSMenu()
     menu.autoenablesItems = false
     let header = NSMenuItem(title: "Screen Annotate", action: nil, keyEquivalent: "")
