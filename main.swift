@@ -5,10 +5,10 @@ final class Canvas: NSView {
   var strokes: [NSBezierPath] = []
   var current: NSBezierPath?
   var start = NSPoint.zero
-  var aHeld = false
-  var rHeld = false
-  var arrowMode = false
-  var rectMode = false
+  enum Tool { case pen, arrow, rect }
+  static var tool = Tool.pen
+  var activeTool = Tool.pen
+  var dragged = false
 
   override var acceptsFirstResponder: Bool { true }
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -49,25 +49,24 @@ final class Canvas: NSView {
 
   override func mouseDown(with event: NSEvent) {
     start = convert(event.locationInWindow, from: nil)
-    arrowMode = aHeld
-    rectMode = rHeld && !aHeld
+    activeTool = Canvas.tool
+    dragged = false
     current = newPath(at: start)
   }
 
   override func mouseDragged(with event: NSEvent) {
     let point = convert(event.locationInWindow, from: nil)
-    if arrowMode {
-      current = arrow(to: point)
-    } else if rectMode {
-      current = rectangle(to: point)
-    } else {
-      current?.line(to: point)
+    dragged = true
+    switch activeTool {
+    case .arrow: current = arrow(to: point)
+    case .rect: current = rectangle(to: point)
+    case .pen: current?.line(to: point)
     }
     needsDisplay = true
   }
 
   override func mouseUp(with event: NSEvent) {
-    if let path = current { strokes.append(path) }
+    if dragged, let path = current { strokes.append(path) }
     current = nil
     needsDisplay = true
   }
@@ -79,21 +78,16 @@ final class Canvas: NSView {
     } else if key == "z" && event.modifierFlags.contains(.command) {
       _ = strokes.popLast()
       needsDisplay = true
+    } else if key == "p" {
+      Canvas.tool = .pen
     } else if key == "a" {
-      aHeld = true
+      Canvas.tool = .arrow
     } else if key == "r" {
-      rHeld = true
+      Canvas.tool = .rect
     } else if key == "c" {
       strokes.removeAll()
       needsDisplay = true
     }
-  }
-}
-
-extension Canvas {
-  override func keyUp(with event: NSEvent) {
-    if event.charactersIgnoringModifiers == "a" { aHeld = false }
-    if event.charactersIgnoringModifiers == "r" { rHeld = false }
   }
 }
 
