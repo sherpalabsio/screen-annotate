@@ -14,6 +14,15 @@ final class Canvas: NSView {
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
   override func resetCursorRects() { addCursorRect(bounds, cursor: .crosshair) }
 
+  override func updateTrackingAreas() {
+    super.updateTrackingAreas()
+    trackingAreas.forEach(removeTrackingArea)
+    addTrackingArea(NSTrackingArea(rect: .zero, options: [.cursorUpdate, .mouseMoved, .activeAlways, .inVisibleRect], owner: self))
+  }
+
+  override func cursorUpdate(with event: NSEvent) { NSCursor.crosshair.set() }
+  override func mouseMoved(with event: NSEvent) { NSCursor.crosshair.set() }
+
   override func draw(_ dirtyRect: NSRect) {
     NSColor.systemRed.setStroke()
     strokes.forEach { $0.stroke() }
@@ -183,6 +192,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let target = windows.first { $0.frame.contains(mouse) } ?? windows[0]
     target.makeKey()
     target.makeFirstResponder(target.contentView)
+    NSCursor.crosshair.set()
   }
 }
 
