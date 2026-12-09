@@ -84,6 +84,9 @@ final class Canvas: NSView {
       Canvas.tool = .arrow
     } else if key == "r" {
       Canvas.tool = .rect
+    } else if let key, let index = ["1", "2", "3", "4"].firstIndex(of: key) {
+      let delegate = NSApp.delegate as! AppDelegate
+      delegate.pickThickness(delegate.thicknessItems[index])
     } else if key == "c" {
       strokes.removeAll()
       needsDisplay = true
@@ -120,8 +123,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let thicknessHeader = NSMenuItem(title: "Thickness", action: nil, keyEquivalent: "")
     thicknessHeader.isEnabled = false
     menu.addItem(thicknessHeader)
-    for (name, width) in [("Thin", 2), ("Medium", 4), ("Thick", 8), ("Extra thick", 14)] {
-      let item = NSMenuItem(title: name, action: #selector(pickThickness(_:)), keyEquivalent: "")
+    for (number, (name, width)) in [("Thin", 2), ("Medium", 4), ("Thick", 8), ("Extra thick", 14)].enumerated() {
+      let item = NSMenuItem(title: "\(name)  (\(number + 1))", action: #selector(pickThickness(_:)), keyEquivalent: "")
       item.tag = width
       item.indentationLevel = 1
       menu.addItem(item)
