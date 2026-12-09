@@ -87,7 +87,7 @@ final class Canvas: NSView {
     } else if let key, let index = ["1", "2", "3", "4"].firstIndex(of: key) {
       let delegate = NSApp.delegate as! AppDelegate
       delegate.pickThickness(delegate.thicknessItems[index])
-    } else if key == "c" {
+    } else if key == "c" || key == "e" {
       strokes.removeAll()
       needsDisplay = true
     }
